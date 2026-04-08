@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apple Rootstock Classifier</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+    :root {
+      --green-dark:  #1a3a2a;
+      --green-mid:   #2d6a4f;
+      --green-light: #52b788;
+      --green-pale:  #d8f3dc;
+      --cream:       #f9f6f0;
+      --cream-dark:  #ede9e0;
+      --text-dark:   #1c1c1c;
+      --text-muted:  #6b7b6e;
+      --amber:       #e07b39;
+      --amber-light: #fdebd0;
+      --white:       #ffffff;
+      --shadow:      0 4px 24px rgba(0,0,0,0.08);
+      --radius:      16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      color: var(--text-dark);
+      min-height: 100vh;
+    }
+
+    /* ── Header */
+    header {
+      background: var(--green-dark);
+      padding: 1.5rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: var(--green-light);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.5rem;
+      color: var(--white);
+      font-weight: 400;
+    }
+    header p {
+      font-size: 0.8rem;
+      color: var(--green-light);
+      margin-top: 2px;
+    }
+
+    /* ── Layout */
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 680px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    /* ── Cards */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── Upload Zone */
+    #upload-card { grid-column: 1 / -1; }
+    .drop-zone {
+      border: 2px dashed var(--cream-dark);
+      border-radius: 12px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--cream);
+      position: relative;
+    }
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--green-light);
+      background: var(--green-pale);
+    }
+    .drop-zone input[type=file] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer;
+    }
+    .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; }
+    .drop-text {
+      font-size: 1rem; color: var(--text-muted);
+    }
+    .drop-text strong { color: var(--green-mid); cursor: pointer; }
+    .drop-hint {
+      font-size: 0.8rem; color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    /* ── Preview */
+    #preview-wrap {
+      display: none;
+      margin-top: 1.25rem;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      max-height: 280px;
+    }
+    #preview-wrap img {
+      width: 100%;
+      height: 280px;
+      object-fit: cover;
+      display: block;
+    }
+    .preview-badge {
+      position: absolute;
+      bottom: 10px; left: 10px;
+      background: rgba(0,0,0,0.55);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* ── Analyze Button */
+    #analyze-btn {
+      display: none;
+      width: 100%;
+      margin-top: 1.25rem;
+      padding: 0.9rem;
+      background: var(--green-mid);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    #analyze-btn:hover  { background: var(--green-dark); }
+    #analyze-btn:active { transform: scale(0.98); }
+    #analyze-btn:disabled { background: var(--text-muted); cursor: not-allowed; }
+
+    /* ── Result Card */
+    #result-card { display: none; }
+
+    .pred-class {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.4rem;
+      color: var(--green-dark);
+      line-height: 1.1;
+      margin-bottom: 0.25rem;
+    }
+    .pred-meta {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+    }
+    .confidence-bar-wrap {
+      margin-bottom: 0.5rem;
+    }
+    .confidence-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+    .confidence-bar {
+      height: 8px;
+      border-radius: 4px;
+      background: var(--cream-dark);
+      overflow: hidden;
+    }
+    .confidence-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      background: var(--green-mid);
+      transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    /* ── Class Info Card */
+    #info-card { display: none; }
+
+    .class-info { display: none; }
+    .class-info.active { display: block; }
+
+    .info-badge {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    .info-badge.semi-dwarfing { background: var(--green-pale); color: var(--green-mid); }
+    .info-badge.semi-vigorous { background: var(--amber-light); color: var(--amber); }
+    .info-badge.vigorous      { background: #fde8e8; color: #c0392b; }
+
+    .info-item {
+      display: flex;
+      gap: 0.5rem;
+      font-size: 0.87rem;
+      margin-bottom: 0.6rem;
+      color: var(--text-dark);
+    }
+    .info-item .label {
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 100px;
+    }
+
+    /* ── All-class bars */
+    #all-probs { display: none; }
+    .prob-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 0.6rem;
+    }
+    .prob-cls {
+      font-size: 0.82rem; font-weight: 600;
+      min-width: 56px; color: var(--text-dark);
+    }
+    .prob-bar {
+      flex: 1; height: 6px; border-radius: 3px;
+      background: var(--cream-dark); overflow: hidden;
+    }
+    .prob-fill {
+      height: 100%; border-radius: 3px;
+      background: var(--green-light);
+      transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    .prob-fill.top { background: var(--green-mid); }
+    .prob-pct {
+      font-size: 0.8rem; color: var(--text-muted);
+      min-width: 44px; text-align: right;
+    }
+
+    /* ── Loading */
+    .spinner {
+      display: none;
+      width: 22px; height: 22px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error */
+    .error-msg {
+      display: none;
+      background: #fde8e8;
+      border: 1px solid #f5b7b1;
+      color: #c0392b;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-top: 1rem;
+    }
+
+    /* ── API Status */
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #999;
+      margin-right: 6px;
+    }
+    .status-dot.online  { background: var(--green-light); }
+    .status-dot.offline { background: #e74c3c; }
+    #api-status {
+      font-size: 0.78rem; color: var(--text-muted);
+      margin-top: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">🍎</div>
+  <div>
+    <h1>Rootstock Classifier</h1>
+    <p>High-density Apple Tree Rootstock Identification</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- Upload -->
+  <div class="card" id="upload-card">
+    <div class="card-title">Upload Rootstock Image</div>
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*" />
+      <div class="drop-icon">🌿</div>
+      <p class="drop-text"><strong>Click to browse</strong> or drag &amp; drop</p>
+      <p class="drop-hint">JPG, PNG, WebP — max 16 MB</p>
+    </div>
+    <div id="preview-wrap">
+      <img id="preview-img" src="" alt="Preview" />
+      <span class="preview-badge" id="preview-filename">image.jpg</span>
+    </div>
+    <div class="error-msg" id="error-msg"></div>
+    <button id="analyze-btn">
+      <span id="btn-text">Classify Rootstock</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+    <div id="api-status">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">Checking API connection…</span>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="card" id="result-card">
+    <div class="card-title">Classification Result</div>
+    <div class="pred-class" id="pred-class">—</div>
+    <div class="pred-meta" id="pred-meta"></div>
+
+    <div class="confidence-bar-wrap">
+      <div class="confidence-label">
+        <span>Confidence</span>
+        <span id="conf-value">—</span>
+      </div>
+      <div class="confidence-bar">
+        <div class="confidence-bar-fill" id="conf-bar" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- All Probabilities -->
+  <div class="card" id="all-probs">
+    <div class="card-title">All Class Probabilities</div>
+    <div id="prob-rows"></div>
+  </div>
+
+  <!-- Rootstock Info -->
+  <div class="card" id="info-card">
+    <div class="card-title">Rootstock Profile</div>
+
+    <div class="class-info" id="info-M9">
+      <span class="info-badge semi-dwarfing">Semi-dwarfing</span>
+      <div class="info-item"><span class="label">Vigour</span> 25–35% of seedling (very dwarfing)</div>
+      <div class="info-item"><span class="label">Tree spacing</span> 1.0–1.5 m (high-density)</div>
+      <div class="info-item"><span class="label">Precocity</span> Excellent — fruits in year 2–3</div>
+      <div class="info-item"><span class="label">Anchorage</span> Poor — permanent staking needed</div>
+      <div class="info-item"><span class="label">Soil preference</span> Well-drained, fertile soils</div>
+      <div class="info-item"><span class="label">Fire blight</span> Susceptible</div>
+      <div class="info-item"><span class="label">Best use</span> Intensive orchard systems</div>
+    </div>
+
+    <div class="class-info" id="info-M7">
+      <span class="info-badge semi-dwarfing">Semi-dwarfing</span>
+      <div class="info-item"><span class="label">Vigour</span> 50–60% of seedling</div>
+      <div class="info-item"><span class="label">Tree spacing</span> 3–4 m</div>
+      <div class="info-item"><span class="label">Precocity</span> Good — fruits in year 3–4</div>
+      <div class="info-item"><span class="label">Anchorage</span> Good — suckering tendency</div>
+      <div class="info-item"><span class="label">Soil preference</span> Adapts to wider range of soils</div>
+      <div class="info-item"><span class="label">Fire blight</span> Moderate resistance</div>
+      <div class="info-item"><span class="label">Best use</span> Home orchards &amp; moderate density</div>
+    </div>
+
+    <div class="class-info" id="info-MM111">
+      <span class="info-badge vigorous">Vigorous</span>
+      <div class="info-item"><span class="label">Vigour</span> 80–90% of seedling (full-size)</div>
+      <div class="info-item"><span class="label">Tree spacing</span> 5–6 m</div>
+      <div class="info-item"><span class="label">Precocity</span> Slower — fruits in year 5–7</div>
+      <div class="info-item"><span class="label">Anchorage</span> Excellent, drought tolerant</div>
+      <div class="info-item"><span class="label">Soil preference</span> Wide adaptability, poor soils</div>
+      <div class="info-item"><span class="label">Fire blight</span> Good resistance</div>
+      <div class="info-item"><span class="label">Best use</span> Extensive orchards, difficult sites</div>
+    </div>
+
+    <div class="class-info" id="info-MM106">
+      <span class="info-badge semi-vigorous">Semi-vigorous</span>
+      <div class="info-item"><span class="label">Vigour</span> 65–80% of seedling</div>
+      <div class="info-item"><span class="label">Tree spacing</span> 4–5 m</div>
+      <div class="info-item"><span class="label">Precocity</span> Good — fruits in year 3–5</div>
+      <div class="info-item"><span class="label">Anchorage</span> Good, some suckering</div>
+      <div class="info-item"><span class="label">Soil preference</span> Most soils; dislikes waterlogging</div>
+      <div class="info-item"><span class="label">Fire blight</span> Susceptible to woolly aphid</div>
+      <div class="info-item"><span class="label">Best use</span> Commercial orchards, general use</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const API = 'http://localhost:5000';
+const CLASSES = ['M9', 'M7', 'MM111', 'MM106'];
+
+// ── Elements
+const dropZone    = document.getElementById('drop-zone');
+const fileInput   = document.getElementById('file-input');
+const previewWrap = document.getElementById('preview-wrap');
+const previewImg  = document.getElementById('preview-img');
+const previewFilename = document.getElementById('preview-filename');
+const analyzeBtn  = document.getElementById('analyze-btn');
+const btnText     = document.getElementById('btn-text');
+const spinner     = document.getElementById('spinner');
+const errorMsg    = document.getElementById('error-msg');
+const resultCard  = document.getElementById('result-card');
+const allProbs    = document.getElementById('all-probs');
+const infoCard    = document.getElementById('info-card');
+const predClass   = document.getElementById('pred-class');
+const predMeta    = document.getElementById('pred-meta');
+const confValue   = document.getElementById('conf-value');
+const confBar     = document.getElementById('conf-bar');
+const probRows    = document.getElementById('prob-rows');
+
+let selectedFile = null;
+
+// ── API Health
+async function checkHealth() {
+  const dot  = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  try {
+    const r = await fetch(`${API}/health`, {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      dot.className  = 'status-dot online';
+      text.textContent = 'API connected · model ready';
+    } else {
+      throw new Error();
+    }
+  } catch {
+    dot.className  = 'status-dot offline';
+    text.textContent = 'API offline — start app.py to enable prediction';
+  }
+}
+checkHealth();
+
+// ── Drag & Drop
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) {
+    showError('Please select a valid image file.');
+    return;
+  }
+  selectedFile = file;
+  const url = URL.createObjectURL(file);
+  previewImg.src = url;
+  previewFilename.textContent = file.name;
+  previewWrap.style.display   = 'block';
+  analyzeBtn.style.display    = 'block';
+  hideError();
+  hideResults();
+}
+
+// ── Analyze
+analyzeBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  setLoading(true);
+  hideError();
+  hideResults();
+
+  const formData = new FormData();
+  formData.append('image', selectedFile);
+
+  try {
+    const resp = await fetch(`${API}/predict`, {method: 'POST', body: formData});
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error || `HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    showResults(data);
+  } catch (e) {
+    showError(`Prediction failed: ${e.message}`);
+  } finally {
+    setLoading(false);
+  }
+});
+
+function showResults(data) {
+  const cls  = data.predicted_class;
+  const conf = (data.confidence * 100).toFixed(1);
+  const ms   = data.inference_ms;
+
+  predClass.textContent = cls;
+  predMeta.textContent  = `Classified in ${ms} ms  ·  ${data.confident ? 'High confidence' : 'Low confidence — review recommended'}`;
+  confValue.textContent = `${conf}%`;
+
+  // Animate bar after brief delay
+  setTimeout(() => {
+    confBar.style.width = `${conf}%`;
+    confBar.style.background = data.confident ? 'var(--green-mid)' : 'var(--amber)';
+  }, 80);
+
+  // All probabilities
+  probRows.innerHTML = '';
+  const sorted = Object.entries(data.all_probabilities)
+    .sort((a, b) => b[1] - a[1]);
+  sorted.forEach(([c, p]) => {
+    const pct = (p * 100).toFixed(1);
+    const isTop = c === cls;
+    probRows.innerHTML += `
+      <div class="prob-row">
+        <span class="prob-cls">${c}</span>
+        <div class="prob-bar">
+          <div class="prob-fill ${isTop ? 'top' : ''}" style="width:0%" data-target="${pct}%"></div>
+        </div>
+        <span class="prob-pct">${pct}%</span>
+      </div>`;
+  });
+  setTimeout(() => {
+    probRows.querySelectorAll('.prob-fill').forEach(el => {
+      el.style.width = el.dataset.target;
+    });
+  }, 120);
+
+  // Rootstock info
+  document.querySelectorAll('.class-info').forEach(el => el.classList.remove('active'));
+  const infoEl = document.getElementById(`info-${cls}`);
+  if (infoEl) infoEl.classList.add('active');
+
+  resultCard.style.display = 'block';
+  allProbs.style.display   = 'block';
+  infoCard.style.display   = 'block';
+}
+
+function hideResults() {
+  resultCard.style.display = 'none';
+  allProbs.style.display   = 'none';
+  infoCard.style.display   = 'none';
+  confBar.style.width      = '0%';
+}
+
+function setLoading(on) {
+  analyzeBtn.disabled       = on;
+  btnText.style.display     = on ? 'none' : 'inline';
+  spinner.style.display     = on ? 'block' : 'none';
+}
+
+function showError(msg) {
+  errorMsg.textContent    = msg;
+  errorMsg.style.display  = 'block';
+}
+function hideError() {
+  errorMsg.style.display = 'none';
+}
+</script>
+</body>
+</html>

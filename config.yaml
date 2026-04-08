@@ -1,0 +1,59 @@
+# Apple Rootstock Classification - Configuration
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  augmented_dir: "data/augmented"
+  classes:
+    - M9
+    - M7
+    - MM111
+    - MM106
+  image_size: 224
+  train_split: 0.70
+  val_split: 0.15
+  test_split: 0.15
+  target_images_per_class: 800   # After augmentation
+
+augmentation:
+  horizontal_flip: true
+  vertical_flip: true
+  rotation_limit: 30
+  brightness_contrast: true
+  hue_saturation: true
+  gaussian_blur: true
+  random_crop: true
+  elastic_transform: true
+  grid_distortion: true
+  sharpen: true
+  coarse_dropout: true
+
+model:
+  architecture: "efficientnet_b3"
+  pretrained: true
+  num_classes: 4
+  dropout: 0.4
+  freeze_epochs: 3        # Freeze backbone for first N epochs
+  unfreeze_lr_ratio: 0.1  # Backbone LR = head LR * ratio
+
+training:
+  epochs: 50
+  batch_size: 32
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  scheduler: "cosine"     # cosine | step | plateau
+  patience: 10            # Early stopping patience
+  save_dir: "checkpoints"
+  log_dir: "logs"
+  seed: 42
+
+inference:
+  model_path: "checkpoints/best_model.pth"
+  confidence_threshold: 0.6
+  top_k: 2
+
+flask:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  max_content_length_mb: 16

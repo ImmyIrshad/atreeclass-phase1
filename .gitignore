@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment (VERY IMPORTANT)
+bin/
+lib/
+include/
+pyvenv.cfg
+
+# Data & models
+data/
+checkpoints/
+*.pth
+
+# Logs
+logs/
+
+# Mac
+.DS_Store
